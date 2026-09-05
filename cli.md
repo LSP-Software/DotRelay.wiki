@@ -23,11 +23,14 @@ are rejected.
 ## Repository and worktree context
 
 `context` normalizes GitHub SSH and HTTPS remotes, then resolves GitHub's stable numeric Repository
-id. Missing or different repository remotes fail closed and require an explicit choice. Repository
+id. Protected commands use that identity to automatically find the accessible Project, so a saved
+Project selection is not required when running from its repository. Missing or different repository
+remotes, or an unlinked repository, fail closed and require an explicit choice. Repository
 detection only finds a Project; it never grants Membership or secret access. The identity lookup
 uses GitHub's public repository metadata endpoint and never receives a GitHub token from the CLI.
 Environment selection is by opaque id and is worktree local. `.git/dotrelay/config` may contain
-only the Server Profile, Project, and Environment opaque ids, never names or Values.
+only the Server Profile, Project, and Environment opaque ids, never names or Values. `--no-input`
+requires the profile and Environment to be supplied explicitly and does not perform this lookup.
 
 `project link --team <team-id>` sends the resolved numeric Repository id to the authenticated
 Server Profile. It requires an authenticated session and an active enrolled Device; a session from
@@ -37,11 +40,17 @@ store readable names.
 
 ## Encrypted workflows
 
-`init <environment> --from <dotenv>` creates the signed genesis Revision. `push --from <dotenv>`
-appends a signed Manifest Revision. Every input Variable must be explicitly classified with
-`--classify NAME=shared` or `--classify NAME=user-defined`; interactive classification is available
-when those flags are omitted. Existing Variable ids are retained, omitted Variables become signed
-tombstones, and empty Values remain Values rather than being dropped.
+`init [environment-id]` uses `.env` by default. When the GitHub Repository is not yet linked, it
+resolves a Team without requiring flags: the only Team is used automatically, multiple Teams are
+chosen from a terminal list, and zero Teams prompts to create one (defaulting the name to the
+repository owner). When the Project has no Environment yet, `init` creates one automatically.
+Use `--team <team-id>`, an opaque Environment id, or `--from <dotenv>` only to override those
+defaults. `push` uses `.env` by default and appends a signed Manifest Revision.
+Every input Variable must be classified as shared or user-defined. Interactive `init`/`push` shows
+a board of every Variable name (never Values) and lets you toggle ownership before continuing;
+`--classify NAME=shared` or `--classify NAME=user-defined` skips the board when every Variable is
+covered, and is required under `--no-input`. Existing Variable ids are retained, omitted Variables
+become signed tombstones, and empty Values remain Values rather than being dropped.
 
 The CLI reviews the publication summary before beginning staging. It then uploads the signed
 command and encrypted protocol objects, finalizes the operation with the expected head and epoch,
@@ -84,4 +93,5 @@ and never answers a confirmation prompt on the user's behalf.
 The stable exit categories are invocation/configuration (2), incomplete export (3), unresolved
 conflict (4), cryptographic/integrity/compatibility (5), authentication/device/authorization (6),
 transient service (7), and local I/O/credential-store (8). `--json` diagnostics contain category,
-code, safe detail, exit code, and non-secret counts only.
+code, safe detail, exit code, and non-secret counts only. `--debug` replaces the opaque detail with
+the sanitized operational error message so operators can see failures such as a missing Team.
